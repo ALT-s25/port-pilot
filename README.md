@@ -1,5 +1,9 @@
 # PortPilot
 
+[下载 Windows x64 免安装版](https://github.com/ALT-s25/port-pilot/releases/download/v0.3.0/PortPilot.exe) · [打开源码实验课](LESSON.md)
+
+双击启动。程序未签名。下文中 Python 安装步骤仅用于源码版。
+
 Windows 本机 TCP 监听端口查询工具。显示绑定地址、端口、PID 与进程名称，支持 IPv6。
 
 ## 打开桌面版

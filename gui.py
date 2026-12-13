@@ -17,15 +17,25 @@ ROOT = Path(__file__).resolve().parent
 queue = Queue()
 
 
+import main
+import json
+
+
+def compute(args):
+    raw = subprocess.check_output(["powershell.exe","-NoProfile","-Command",main.QUERY],
+                                  creationflags=subprocess.CREATE_NO_WINDOW, timeout=30)
+    rows = main.select(json.loads(raw), int(args[0]) if args else None)
+    if not rows:
+        return "没有匹配的监听项"
+    return "PORT    PID       ADDRESS                       PROCESS\n" + "\n".join(
+        f"{r['LocalPort']:<8}{r['OwningProcess']:<10}{r['LocalAddress']:<30}{r['Name'] or '-'}" for r in rows)
+
+
 def run(args):
     try:
-        result = subprocess.run(
-            [sys.executable, str(ROOT / "main.py"), *args],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=90,
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        queue.put((result.returncode, result.stderr if result.returncode else result.stdout))
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        queue.put((1, str(exc)))
+        queue.put((0,compute(args)))
+    except Exception as exc:
+        queue.put((1,str(exc)))
 
 
 def poll():
@@ -86,8 +96,8 @@ def copy():
 
 window = tk.Tk()
 window.title(NAME)
-window.geometry("900x700")
-window.minsize(640, 540)
+window.geometry("960x760")
+window.minsize(720, 660)
 window.configure(bg="#f2f5f9")
 window.option_add("*Font", "{Microsoft YaHei UI} 11")
 tk.Label(window, text=NAME, font=("Segoe UI", 17, "bold"), bg=COLOR, fg="white",
@@ -95,7 +105,7 @@ tk.Label(window, text=NAME, font=("Segoe UI", 17, "bold"), bg=COLOR, fg="white",
 panel = tk.Frame(window, bg="#f2f5f9")
 panel.pack(fill="both", expand=True, padx=30, pady=18)
 tk.Label(panel, text=TITLE, bg=panel["bg"], fg="#162638", font=("Microsoft YaHei UI", 18, "bold")).pack(anchor="w")
-tk.Label(panel, text=HELP, bg=panel["bg"], fg="#41556c", wraplength=565, justify="left").pack(anchor="w", pady=8)
+tk.Label(panel, text=HELP, bg=panel["bg"], fg="#41556c", wraplength=620, justify="left").pack(anchor="w", pady=8)
 
 
 def button(parent, text, command, bg="white", fg="#203550"):
@@ -120,7 +130,7 @@ def entry(label, value):
 
 
 if NAME in ("ReadmeCraft", "RepoLens"):
-    row, field = entry("项目目录", str(ROOT))
+    row, field = entry("项目目录", "" if getattr(sys,"frozen",False) else str(ROOT))
     button(row, "浏览…", choose)
     if NAME == "ReadmeCraft":
         _, summary = entry("项目用途", "一个帮助开发者整理项目说明的工具")
@@ -130,10 +140,18 @@ toolbar = line()
 start = button(toolbar, ACTION, execute, COLOR, "white")
 button(toolbar, "复制", copy)
 button(toolbar, "另存为…", save)
-status = tk.StringVar(value="就绪")
+status = tk.StringVar(value="结果预览   /   运行后将替换下方示例")
 tk.Label(panel, textvariable=status, bg=panel["bg"], fg=COLOR).pack(anchor="w", pady=6)
-display = ScrolledText(panel, bg="white", fg="#172d48", relief="flat", padx=16, pady=15,
+display = ScrolledText(panel, bg="#142438", fg="#d7eaff", insertbackground="white", relief="flat", padx=16, pady=15,
                        font=("Consolas", 12), wrap="word")
 display.pack(fill="both", expand=True)
 display.insert("end", "示例输出（尚未运行）\n\n" + 'PORT    PID      ADDRESS       PROCESS\n8765    1234     127.0.0.1     python')
-window.mainloop()
+if "--self-test" in sys.argv:
+    window.withdraw()
+    try:
+        assert compute(["8765"])
+    except Exception:
+        sys.exit(1)
+    window.destroy()
+else:
+    window.mainloop()
